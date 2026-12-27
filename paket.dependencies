@@ -4,5 +4,5 @@ storage: none
 
 nuget FSharp.Core
 nuget FSharp.Data
-nuget NetCord ~> 1 alpha
-nuget NetCord.Services ~> 1 alpha
+nuget NetCord ~> 1 beta
+nuget NetCord.Services ~> 1 beta
