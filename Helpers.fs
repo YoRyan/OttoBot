@@ -1,5 +1,7 @@
 module OttoBot.Helpers
 
+open System
+
 /// Combine two lists such that for each position, the higher of the two values is retained.
 /// If the list lengths do not match, the resulting length is equal to that of the longer list.
 let mergeHigher a b =
@@ -51,3 +53,11 @@ let makeTable (hsep: string) (vsep: string) (rows: seq<TableRow>) : string =
 
     let ascii = Seq.map render rows |> String.concat "\n"
     $"```{ascii}```"
+
+let private jsEpoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+
+/// Convert a DateTime to the number of milliseconds since 1970, which can be
+/// passed directly to the JavaScript Date() constructor. See
+/// https://stackoverflow.com/a/71423316.
+let toJsDate (dt: DateTime) =
+    dt |> _.Subtract(jsEpoch) |> _.TotalMilliseconds |> uint64

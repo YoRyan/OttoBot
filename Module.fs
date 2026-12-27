@@ -364,3 +364,18 @@ type Module() =
             let preview = Uri(Uri $"https://{previewHost}", redirect.AbsolutePath)
             return! $"<{visible}> [.]({preview})" |> this.FollowupAsync
         }
+
+    [<SlashCommand("vatbook", "Link a current bookings and events map on VATSIM Radar.")>]
+    member this.VatsimBookings
+        ([<SlashCommandParameter(Description = "Number of hours to look ahead"); Optional; DefaultParameterValue(12.)>] span:
+            double)
+        : Task =
+        task {
+            let start = DateTime.UtcNow
+            let end_ = start.AddHours span
+
+            return!
+                $"<https://vatsim-radar.com/?start={toJsDate start}&end={toJsDate end_}>"
+                |> InteractionCallback.Message
+                |> this.RespondAsync
+        }
