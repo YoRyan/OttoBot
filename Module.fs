@@ -27,6 +27,12 @@ type Module() =
 
     let rng = new Random()
 
+    let httpHeaders =
+        [
+          // Microsoft Edge 12/2026
+          ("User-Agent",
+           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0") ]
+
     [<SlashCommand("ping", "Run a welfare check!")>]
     member this.PingPong() : Task =
         task {
@@ -305,7 +311,7 @@ type Module() =
                   "i", "t4881774440c"
                   "r", "1773428547671" ]
 
-            let! response = Http.AsyncRequestStream("https://stockcharts.com/c-sc/sc", qs)
+            let! response = Http.AsyncRequestStream("https://stockcharts.com/c-sc/sc", qs, httpHeaders)
             let chartStream = response.ResponseStream
 
             let! response =
@@ -336,13 +342,7 @@ type Module() =
             let! _ = InteractionCallback.DeferredMessage() |> this.RespondAsync
 
             // Follow any 302 redirects to the canonical URL to maximize cache hits.
-            let! response =
-                Http.AsyncRequest(
-                    url,
-                    [],
-                    [ ("User-Agent",
-                       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36 ") ]
-                )
+            let! response = Http.AsyncRequest(url, [], httpHeaders)
 
             let redirect = Uri response.ResponseUrl
 
