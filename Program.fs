@@ -43,12 +43,9 @@ let main args =
                     | :? IFailResult as failResult ->
                         // Return the error message to the user if the execution failed
                         let message = $"**Error:** {failResult.Message}"
-
-                        try
-                            let! _ = interaction.SendResponseAsync(InteractionCallback.Message message)
-                            ()
-                        with _ ->
-                            ()
+                        interaction.SendResponseAsync(InteractionCallback.Message message) |> ignore
+                        // Cover deferred responses too
+                        interaction.SendFollowupMessageAsync message |> ignore
                     | _ -> ()
                 | _ -> ()
             }
