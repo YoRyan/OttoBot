@@ -379,3 +379,103 @@ type Module() =
                 |> InteractionCallback.Message
                 |> this.RespondAsync
         }
+
+    [<SlashCommand("gcmap", "Embed a Great Circle Mapper map with distance and time calculations.")>]
+    member this.GreatCircleMap
+        ([<SlashCommandParameter(Description = "The path to query GCM with")>] path: string)
+        : Task =
+        task {
+            let! _ = InteractionCallback.DeferredMessage() |> this.RespondAsync
+
+            let! response = Http.AsyncRequestStream $"http://www.gcmap.com/mapui?DU=nm&P={path}"
+            let doc = HtmlDocument.Load response.ResponseStream
+
+            let image =
+                doc
+                |> _.CssSelect("#map_image")
+                |> Seq.tryHead
+                |> Option.map _.Attribute("src")
+                |> Option.map _.Value()
+                |> Option.map (fun src -> "http://www.gcmap.com" + src)
+
+            let text =
+                doc
+                |> _.CssSelect("#mdist")
+                |> Seq.tryHead
+                |> Option.map (fun distTable ->
+                    let legsData =
+                        distTable
+                        |> _.CssSelect("tbody > tr")
+                        |> Seq.choose (fun row ->
+                            match row.CssSelect "td" with
+                            | [ from; to_; _; _; hdg; _; dist ] ->
+                                let cssSelectText (selector: string) (n: HtmlNode) =
+                                    n
+                                    |> _.CssSelect(selector)
+                                    |> Seq.tryHead
+                                    |> Option.map _.InnerText()
+                                    |> Option.defaultValue ""
+
+                                Some(
+                                    Data
+                                        [ from |> cssSelectText "a"
+                                          to_ |> cssSelectText "a"
+                                          hdg |> cssSelectText "span.show"
+                                          dist.InnerText() ]
+                                )
+                            | _ -> None)
+
+                    let legs =
+                        seq {
+                            yield Data [ "From"; "To"; "Hdg"; "Dist" ]
+                            yield Separator
+                            yield! legsData
+                        }
+                        |> makeTable "-" " | "
+
+                    let totalStr =
+                        distTable
+                        |> _.CssSelect("tfoot td.d")
+                        |> Seq.tryHead
+                        |> Option.map _.InnerText()
+
+                    let totalNm =
+                        totalStr
+                        |> Option.map _.Replace(",", "")
+                        |> Option.map _.Replace(" nm", "")
+                        |> Option.bind (fun s ->
+                            try
+                                s |> int |> Some
+                            with :? FormatException ->
+                                None)
+
+                    let timeFor (knots: float) =
+                        totalNm
+                        |> Option.map (fun nmi ->
+                            let hrs = float nmi / knots
+                            let ts = TimeSpan(0, int (hrs * 60.), 0)
+                            $"""%2d{uint ts.TotalHours}h {ts.ToString "mm"}m""")
+                        |> Option.defaultValue ""
+
+                    let times =
+                        seq {
+                            yield Data [ "Total distance"; totalStr |> Option.defaultValue "" ]
+                            yield Separator
+                            yield Data [ "Cessna 172"; timeFor 120 ]
+                            yield Data [ "Bonanza G36"; timeFor 180 ]
+                            yield Data [ "TBM 900"; timeFor 250 ]
+                            yield Data [ "Citation CJ4"; timeFor 380 ]
+                            yield Data [ "Airbus A320"; timeFor 450 ]
+                            yield Data [ "Boeing 747"; timeFor 490 ]
+                            yield Data [ "Concorde"; timeFor 1165 ]
+                        }
+                        |> makeTable "-" " | "
+
+                    legs + times)
+
+            return!
+                match image, text with
+                | Some image, Some text -> $"{image}\n{text}"
+                | _ -> "Bad response from gcmap.com."
+                |> this.FollowupAsync
+        }
